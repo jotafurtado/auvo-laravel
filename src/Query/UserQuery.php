@@ -2,54 +2,54 @@
 
 namespace Jcf\Auvo\Query;
 
-use Illuminate\Http\Client\PendingRequest;
+use Jcf\Auvo\Enums\UserType;
+use Jcf\Auvo\Http\Client;
+use Jcf\Auvo\Query\Concerns\CreatesRecords;
+use Jcf\Auvo\Query\Concerns\DeletesRecords;
+use Jcf\Auvo\Query\Concerns\UpdatesRecords;
+use Jcf\Auvo\Query\Concerns\UpsertsRecords;
 
+/**
+ * Colaboradores.
+ */
 class UserQuery extends QueryBuilder
 {
-    public function __construct(PendingRequest $http)
+    use CreatesRecords, DeletesRecords, UpdatesRecords, UpsertsRecords;
+
+    public function __construct(Client $client)
     {
-        parent::__construct($http, '/users');
+        parent::__construct($client, '/users');
     }
 
     /**
-     * Filter users by type.
-     *
-     * @param  int  $userType  1 - user | 2 - team manager | 3 - administrator
+     * Filtra pelo tipo de colaborador.
      */
-    public function userType(int $userType): static
+    public function userType(UserType|int $userType): static
     {
-        $this->filters['userType'] = $userType;
-
-        return $this;
+        return $this->where('userType', $userType instanceof UserType ? $userType->value : $userType);
     }
 
     /**
-     * Filter users available for tasks.
+     * Filtra pelo nome.
      */
-    public function availableForTasks(): static
+    public function name(string $name): static
     {
-        $this->filters['unavailableForTasks'] = false;
-
-        return $this;
+        return $this->where('name', $name);
     }
 
     /**
-     * Filter users by email.
+     * Filtra pelo telefone, só com números.
      */
-    public function email(string $email): static
+    public function phoneNumber(string $phoneNumber): static
     {
-        $this->filters['email'] = $email;
-
-        return $this;
+        return $this->where('smartPhoneNumber', $phoneNumber);
     }
 
     /**
-     * Filter users by login.
+     * Filtra por um ou mais IDs externos.
      */
-    public function login(string $login): static
+    public function externalId(int|string ...$ids): static
     {
-        $this->filters['login'] = $login;
-
-        return $this;
+        return $this->where('externalId', implode(',', $ids));
     }
 }

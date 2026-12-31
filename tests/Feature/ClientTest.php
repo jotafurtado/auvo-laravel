@@ -3,10 +3,17 @@
 namespace Jcf\Auvo\Tests\Feature;
 
 use Carbon\Carbon;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
+use Jcf\Auvo\Auth\AuthManager;
 use Jcf\Auvo\Exceptions\AuvoException;
 use Jcf\Auvo\Facades\Auvo;
 use Jcf\Auvo\Models\Token;
+use Jcf\Auvo\Query\CustomerQuery;
+use Jcf\Auvo\Query\TaskQuery;
+use Jcf\Auvo\Query\TaskTypeQuery;
+use Jcf\Auvo\Query\TeamQuery;
+use Jcf\Auvo\Query\UserQuery;
 use Jcf\Auvo\Tests\TestCase;
 
 class ClientTest extends TestCase
@@ -22,6 +29,7 @@ class ClientTest extends TestCase
     public function test_it_can_authenticate_and_get_http_client(): void
     {
         Http::fake([
+            'api.test.com/v2/tasks*' => Http::response(['result' => []]),
             'api.test.com/v2/login/' => Http::response([
                 'result' => [
                     'authenticated' => true,
@@ -35,7 +43,10 @@ class ClientTest extends TestCase
 
         $client = Auvo::getHttpClient();
 
-        $this->assertInstanceOf(\Illuminate\Http\Client\PendingRequest::class, $client);
+        $this->assertInstanceOf(PendingRequest::class, $client);
+        Http::assertNothingSent();
+
+        $client->get('/tasks');
 
         Http::assertSent(function ($request) {
             return $request->url() === 'https://api.test.com/v2/login/'
@@ -59,7 +70,7 @@ class ClientTest extends TestCase
 
         $authManager = Auvo::auth();
 
-        $this->assertInstanceOf(\Jcf\Auvo\Auth\AuthManager::class, $authManager);
+        $this->assertInstanceOf(AuthManager::class, $authManager);
     }
 
     public function test_it_can_sign_in_via_facade(): void
@@ -132,7 +143,7 @@ class ClientTest extends TestCase
 
         $usersQuery = Auvo::users();
 
-        $this->assertInstanceOf(\Jcf\Auvo\Query\UserQuery::class, $usersQuery);
+        $this->assertInstanceOf(UserQuery::class, $usersQuery);
     }
 
     public function test_it_can_get_tasks_query_builder(): void
@@ -151,7 +162,7 @@ class ClientTest extends TestCase
 
         $tasksQuery = Auvo::tasks();
 
-        $this->assertInstanceOf(\Jcf\Auvo\Query\TaskQuery::class, $tasksQuery);
+        $this->assertInstanceOf(TaskQuery::class, $tasksQuery);
     }
 
     public function test_it_can_get_customers_query_builder(): void
@@ -170,7 +181,7 @@ class ClientTest extends TestCase
 
         $customersQuery = Auvo::customers();
 
-        $this->assertInstanceOf(\Jcf\Auvo\Query\CustomerQuery::class, $customersQuery);
+        $this->assertInstanceOf(CustomerQuery::class, $customersQuery);
     }
 
     public function test_it_can_get_teams_query_builder(): void
@@ -189,7 +200,7 @@ class ClientTest extends TestCase
 
         $teamsQuery = Auvo::teams();
 
-        $this->assertInstanceOf(\Jcf\Auvo\Query\TeamQuery::class, $teamsQuery);
+        $this->assertInstanceOf(TeamQuery::class, $teamsQuery);
     }
 
     public function test_it_can_get_task_types_query_builder(): void
@@ -208,6 +219,6 @@ class ClientTest extends TestCase
 
         $taskTypesQuery = Auvo::taskTypes();
 
-        $this->assertInstanceOf(\Jcf\Auvo\Query\TaskTypeQuery::class, $taskTypesQuery);
+        $this->assertInstanceOf(TaskTypeQuery::class, $taskTypesQuery);
     }
 }

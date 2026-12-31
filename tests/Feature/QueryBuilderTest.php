@@ -7,6 +7,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Jcf\Auvo\Facades\Auvo;
 use Jcf\Auvo\Http\AuvoResponse;
+use Jcf\Auvo\Query\AllPagesQuery;
 use Jcf\Auvo\Tests\TestCase;
 
 class QueryBuilderTest extends TestCase
@@ -44,35 +45,6 @@ class QueryBuilderTest extends TestCase
         $this->assertEquals(3, $filters['userType']);
     }
 
-    public function test_user_query_builder_can_filter_available_users(): void
-    {
-        $query = Auvo::users()->availableForTasks();
-
-        $reflection = new \ReflectionClass($query);
-        $property = $reflection->getProperty('filters');
-        $property->setAccessible(true);
-        $filters = $property->getValue($query);
-
-        $this->assertFalse($filters['unavailableForTasks']);
-    }
-
-    public function test_user_query_builder_can_chain_filters(): void
-    {
-        $query = Auvo::users()
-            ->userType(3)
-            ->availableForTasks()
-            ->email('admin@example.com');
-
-        $reflection = new \ReflectionClass($query);
-        $property = $reflection->getProperty('filters');
-        $property->setAccessible(true);
-        $filters = $property->getValue($query);
-
-        $this->assertEquals(3, $filters['userType']);
-        $this->assertFalse($filters['unavailableForTasks']);
-        $this->assertEquals('admin@example.com', $filters['email']);
-    }
-
     public function test_task_query_builder_can_filter_by_period(): void
     {
         $query = Auvo::tasks()->period('2024-01-01', '2024-01-31');
@@ -95,7 +67,7 @@ class QueryBuilderTest extends TestCase
         $property->setAccessible(true);
         $filters = $property->getValue($query);
 
-        $this->assertEquals('scheduled', $filters['status']);
+        $this->assertSame(0, $filters['status']);
     }
 
     public function test_task_query_builder_can_chain_filters(): void
@@ -112,8 +84,8 @@ class QueryBuilderTest extends TestCase
 
         $this->assertEquals('2024-01-01T00:00:00', $filters['startDate']);
         $this->assertEquals('2024-01-31T23:59:59', $filters['endDate']);
-        $this->assertEquals(123, $filters['userId']);
-        $this->assertEquals('scheduled', $filters['status']);
+        $this->assertEquals(123, $filters['idUserTo']);
+        $this->assertSame(0, $filters['status']);
     }
 
     public function test_task_query_builder_can_set_pagination(): void
@@ -192,31 +164,7 @@ class QueryBuilderTest extends TestCase
         $property->setAccessible(true);
         $filters = $property->getValue($query);
 
-        $this->assertEquals('12345678901', $filters['document']);
-    }
-
-    public function test_team_query_builder_can_filter_active(): void
-    {
-        $query = Auvo::teams()->active();
-
-        $reflection = new \ReflectionClass($query);
-        $property = $reflection->getProperty('filters');
-        $property->setAccessible(true);
-        $filters = $property->getValue($query);
-
-        $this->assertTrue($filters['active']);
-    }
-
-    public function test_team_query_builder_can_filter_by_manager(): void
-    {
-        $query = Auvo::teams()->managerId(456);
-
-        $reflection = new \ReflectionClass($query);
-        $property = $reflection->getProperty('filters');
-        $property->setAccessible(true);
-        $filters = $property->getValue($query);
-
-        $this->assertEquals(456, $filters['managerId']);
+        $this->assertEquals('12345678901', $filters['cpfCnpj']);
     }
 
     public function test_get_returns_auvo_response_for_list_endpoints(): void
@@ -443,7 +391,7 @@ class QueryBuilderTest extends TestCase
     {
         $allPagesQuery = Auvo::tasks()->allPages();
 
-        $this->assertInstanceOf(\Jcf\Auvo\Query\AllPagesQuery::class, $allPagesQuery);
+        $this->assertInstanceOf(AllPagesQuery::class, $allPagesQuery);
     }
 
     public function test_get_all_handles_empty_results(): void

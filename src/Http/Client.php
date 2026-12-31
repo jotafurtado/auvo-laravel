@@ -2,173 +2,48 @@
 
 namespace Jcf\Auvo\Http;
 
-use Illuminate\Http\Client\ConnectionException;
+use GuzzleHttp\Promise\PromiseInterface;
+use GuzzleHttp\Utils;
+use Illuminate\Http\Client\ConnectionException as HttpConnectionException;
 use Illuminate\Http\Client\PendingRequest;
-use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Traits\Macroable;
 use Jcf\Auvo\Auth\AuthManager;
 use Jcf\Auvo\Exceptions\AuvoException;
-use Jcf\Auvo\Query\CustomerQuery;
-use Jcf\Auvo\Query\QuestionnaireQuery;
-use Jcf\Auvo\Query\TaskQuery;
-use Jcf\Auvo\Query\TaskTypeQuery;
-use Jcf\Auvo\Query\TeamQuery;
-use Jcf\Auvo\Query\UserQuery;
+use Jcf\Auvo\Exceptions\ConnectionException;
+use Jcf\Auvo\Exceptions\NotFoundException;
+use Jcf\Auvo\Http\Middleware\Authenticate;
+use Jcf\Auvo\Http\Middleware\LogRequests;
+use Jcf\Auvo\Http\Middleware\Throttle;
+use Throwable;
 
 class Client
 {
-    protected PendingRequest $http;
+    use Concerns\ProvidesResources, Macroable;
+
+    /**
+     * Handler único do cliente: mantém a conexão aberta entre requisições
+     * e permite que as páginas em paralelo compartilhem o mesmo curl_multi.
+     *
+     * @var callable
+     */
+    protected $handler;
+
+    protected Authenticate $authenticate;
 
     public function __construct(
         protected AuthManager $authManager,
         protected string $baseUri,
         protected int $timeout = 30,
         protected int $connectTimeout = 5,
-        protected int $retry = 3,
-        protected int $retryDelay = 100,
+        protected RetryPolicy $retryPolicy = new RetryPolicy,
+        protected int $concurrency = 4,
+        protected ?Throttle $throttle = null,
         protected bool $logRequests = false,
     ) {
-        $this->refreshHttpClient();
-    }
-
-    /**
-     * Atualiza o cliente HTTP com o token de autenticação válido.
-     */
-    protected function refreshHttpClient(): void
-    {
-        try {
-            $accessToken = $this->authManager->getAccessToken();
-
-            $this->http = Http::baseUrl($this->baseUri)
-                ->timeout($this->timeout)
-                ->connectTimeout($this->connectTimeout)
-                ->retry(
-                    $this->retry,
-                    function (int $attempt, \Exception $exception): int {
-                        if ($exception instanceof RequestException) {
-                            $retryAfter = $exception->response->header('Retry-After');
-
-                            if (is_numeric($retryAfter)) {
-                                return (int) $retryAfter * 1000;
-                            }
-                        }
-
-                        return $this->retryDelay * $attempt;
-                    },
-                    static function (\Throwable $exception, PendingRequest $request): bool {
-                        if ($exception instanceof ConnectionException) {
-                            return true;
-                        }
-
-                        if (! $exception instanceof RequestException) {
-                            return false;
-                        }
-
-                        return $exception->response->status() === 429
-                            || $exception->response->serverError();
-                    },
-                )
-                ->withHeaders([
-                    'Authorization' => 'Bearer '.$accessToken,
-                    'Accept' => 'application/json',
-                    'Content-Type' => 'application/json',
-                ]);
-        } catch (\Exception $e) {
-            throw new AuvoException(
-                "Erro ao configurar cliente HTTP: {$e->getMessage()}",
-                0,
-                $e,
-            );
-        }
-    }
-
-    /**
-     * Executa uma requisição HTTP REST.
-     *
-     * @param  string  $method  Método HTTP (GET, POST, PATCH, DELETE)
-     * @param  string  $uri  URI do endpoint
-     * @param  array  $data  Dados da requisição
-     * @return array<string, mixed> Resposta da API
-     *
-     * @throws AuvoException
-     */
-    protected function makeRequest(
-        string $method,
-        string $uri,
-        array $data = [],
-    ): array {
-        if ($this->logRequests) {
-            Log::debug('Auvo Request', [
-                'method' => $method,
-                'uri' => $uri,
-                'data' => $data,
-            ]);
-        }
-
-        // Garante que o token está válido antes de fazer a requisição
-        $this->refreshHttpClient();
-
-        $response = match (strtoupper($method)) {
-            'GET' => $this->http->get($uri, $data),
-            'POST' => $this->http->post($uri, $data),
-            'PATCH' => $this->http->patch($uri, $data),
-            'DELETE' => $this->http->delete($uri, $data),
-            default => throw new AuvoException(
-                "Método HTTP '{$method}' não suportado.",
-            ),
-        };
-
-        // Se receber 401, tenta fazer login novamente (API Auvo não tem refresh token)
-        if ($response->status() === 401) {
-            try {
-                $this->authManager->signIn();
-                $this->refreshHttpClient();
-
-                $response = match (strtoupper($method)) {
-                    'GET' => $this->http->get($uri, $data),
-                    'POST' => $this->http->post($uri, $data),
-                    'PATCH' => $this->http->patch($uri, $data),
-                    'DELETE' => $this->http->delete($uri, $data),
-                    default => throw new AuvoException(
-                        "Método HTTP '{$method}' não suportado.",
-                    ),
-                };
-            } catch (\Exception $loginException) {
-                if ($this->logRequests) {
-                    Log::error('Auvo Request Failed - Auth Error', [
-                        'method' => $method,
-                        'uri' => $uri,
-                        'status' => $response->status(),
-                        'body' => $response->body(),
-                        'auth_error' => $loginException->getMessage(),
-                    ]);
-                }
-
-                throw new AuvoException(
-                    "Erro na autenticação: {$loginException->getMessage()}",
-                    0,
-                    $loginException,
-                );
-            }
-        }
-
-        if ($response->failed()) {
-            if ($this->logRequests) {
-                Log::error('Auvo Request Failed', [
-                    'method' => $method,
-                    'uri' => $uri,
-                    'status' => $response->status(),
-                    'body' => $response->body(),
-                ]);
-            }
-
-            throw new AuvoException(
-                "Erro na requisição: {$response->body()}. Status: {$response->status()}.",
-            );
-        }
-
-        return $response->json() ?? [];
+        $this->handler = Utils::chooseHandler();
+        $this->authenticate = new Authenticate($authManager);
     }
 
     /**
@@ -180,58 +55,176 @@ class Client
     }
 
     /**
-     * Retorna a instância HTTP configurada para uso em Query Builders.
+     * Cliente HTTP do Laravel já autenticado, para chamadas fora dos query builders.
+     *
+     * Respostas de erro lançam a `RequestException` do Laravel.
      */
     public function getHttpClient(): PendingRequest
     {
-        return $this->http;
+        return $this->newRequest()->throw();
     }
 
     /**
-     * Retorna uma instância do Query Builder para Users.
+     * Quantas páginas são buscadas ao mesmo tempo nas leituras completas.
      */
-    public function users(): UserQuery
+    public function concurrency(): int
     {
-        return new UserQuery($this->http);
+        return max(1, $this->concurrency);
     }
 
     /**
-     * Retorna uma instância do Query Builder para Tasks.
+     * Executa uma leitura.
+     *
+     * @param  array<string, mixed>  $query
+     * @return array<array-key, mixed>
+     *
+     * @throws AuvoException
      */
-    public function tasks(): TaskQuery
+    public function get(string $uri, array $query = []): array
     {
-        return new TaskQuery($this->http);
+        return $this->parse(
+            $this->connect(fn (): mixed => $this->newRequest()->get($uri, $query)),
+            'GET',
+            $uri,
+        );
     }
 
     /**
-     * Retorna uma instância do Query Builder para Customers.
+     * Executa várias leituras ao mesmo tempo e devolve os resultados na ordem pedida.
+     *
+     * Uma leitura sem resultado (HTTP 404) volta como `null`.
+     *
+     * @param  list<array{string, array<string, mixed>}>  $requests  Pares de URI e query string
+     * @return list<array<array-key, mixed>|null>
+     *
+     * @throws AuvoException
      */
-    public function customers(): CustomerQuery
+    public function getMany(array $requests): array
     {
-        return new CustomerQuery($this->http);
+        if (count($requests) === 1) {
+            return [$this->nullWhenNotFound(fn (): array => $this->get(...$requests[0]))];
+        }
+
+        // Autentica antes de abrir as conexões, para que só haja um login.
+        $this->authManager->getAccessToken();
+
+        $promises = array_map(function (array $request): PromiseInterface {
+            /** @var PromiseInterface $promise */
+            $promise = $this->newRequest()->async()->get(...$request);
+
+            // A partir do Laravel 12, a promessa só dispara quando é construída.
+            return method_exists($promise, 'buildPromise') ? $promise->buildPromise() : $promise;
+        }, $requests);
+
+        return array_map(
+            fn (PromiseInterface $promise, array $request): ?array => $this->nullWhenNotFound(
+                fn (): array => $this->parse($this->connect(fn (): mixed => $promise->wait()), 'GET', $request[0]),
+            ),
+            $promises,
+            $requests,
+        );
     }
 
     /**
-     * Retorna uma instância do Query Builder para Teams.
+     * Executa uma escrita. Nunca é repetida automaticamente.
+     *
+     * @param  'POST'|'PUT'|'PATCH'|'DELETE'  $method
+     * @param  array<array-key, mixed>  $data
+     * @return array<array-key, mixed>
+     *
+     * @throws AuvoException
      */
-    public function teams(): TeamQuery
+    public function send(string $method, string $uri, array $data = []): array
     {
-        return new TeamQuery($this->http);
+        return $this->parse(
+            $this->connect(fn (): mixed => match ($method) {
+                'POST' => $this->newRequest()->post($uri, $data),
+                'PUT' => $this->newRequest()->put($uri, $data),
+                'PATCH' => $this->newRequest()->patch($uri, $data),
+                'DELETE' => $this->newRequest()->delete($uri, $data),
+            }),
+            $method,
+            $uri,
+        );
+    }
+
+    protected function newRequest(): PendingRequest
+    {
+        // O primeiro middleware é o mais externo: a repetição refaz a autenticação e a contagem.
+        $middleware = array_filter([
+            $this->retryPolicy->middleware(),
+            $this->authenticate,
+            $this->throttle,
+            $this->logRequests ? new LogRequests : null,
+        ]);
+
+        $request = Http::baseUrl($this->baseUri)
+            ->timeout($this->timeout)
+            ->connectTimeout($this->connectTimeout)
+            ->acceptJson()
+            ->asJson()
+            ->setHandler($this->handler);
+
+        foreach ($middleware as $item) {
+            $request->withMiddleware($item);
+        }
+
+        return $request;
     }
 
     /**
-     * Retorna uma instância do Query Builder para Task Types.
+     * @param  callable(): mixed  $callback
+     *
+     * @throws AuvoException
      */
-    public function taskTypes(): TaskTypeQuery
+    protected function connect(callable $callback): Response
     {
-        return new TaskTypeQuery($this->http);
+        try {
+            $result = $callback();
+        } catch (HttpConnectionException $exception) {
+            $result = $exception;
+        }
+
+        if ($result instanceof Response) {
+            return $result;
+        }
+
+        // Em modo assíncrono, o Laravel devolve a exceção em vez de lançá-la.
+        if ($result instanceof HttpConnectionException) {
+            throw new ConnectionException("Não foi possível conectar à API Auvo: {$result->getMessage()}", 0, $result);
+        }
+
+        throw $result instanceof Throwable
+            ? $result
+            : new AuvoException('Resposta inesperada do cliente HTTP.');
     }
 
     /**
-     * Retorna uma instância do Query Builder para Questionnaires.
+     * @return array<array-key, mixed>
+     *
+     * @throws AuvoException
      */
-    public function questionnaires(): QuestionnaireQuery
+    protected function parse(Response $response, string $method, string $uri): array
     {
-        return new QuestionnaireQuery($this->http);
+        if ($response->failed()) {
+            throw AuvoException::fromResponse($response, $method, $uri);
+        }
+
+        $data = $response->json();
+
+        return is_array($data) ? $data : [];
+    }
+
+    /**
+     * @param  callable(): array<array-key, mixed>  $callback
+     * @return array<array-key, mixed>|null
+     */
+    protected function nullWhenNotFound(callable $callback): ?array
+    {
+        try {
+            return $callback();
+        } catch (NotFoundException) {
+            return null;
+        }
     }
 }

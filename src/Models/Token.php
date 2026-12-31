@@ -2,6 +2,11 @@
 
 namespace Jcf\Auvo\Models;
 
+use Carbon\Carbon;
+
+/**
+ * @phpstan-consistent-constructor
+ */
 class Token
 {
     public function __construct(
@@ -40,7 +45,7 @@ class Token
             return true;
         }
 
-        $expiration = \Carbon\Carbon::parse($this->expiration);
+        $expiration = Carbon::parse($this->expiration);
 
         return $expiration->isPast();
     }

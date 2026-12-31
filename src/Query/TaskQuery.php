@@ -2,163 +2,178 @@
 
 namespace Jcf\Auvo\Query;
 
-use Illuminate\Http\Client\PendingRequest;
+use DateTimeInterface;
+use Jcf\Auvo\Enums\TaskPriority;
+use Jcf\Auvo\Enums\TaskStatusFilter;
+use Jcf\Auvo\Exceptions\AuvoException;
+use Jcf\Auvo\Http\AuvoResponse;
+use Jcf\Auvo\Http\Client;
+use Jcf\Auvo\Query\Concerns\CreatesRecords;
+use Jcf\Auvo\Query\Concerns\DeletesRecords;
+use Jcf\Auvo\Query\Concerns\ManagesAttachments;
+use Jcf\Auvo\Query\Concerns\UpdatesRecords;
+use Jcf\Auvo\Query\Concerns\UpsertsRecords;
 
+/**
+ * Tarefas (ordens de serviço de campo).
+ */
 class TaskQuery extends QueryBuilder
 {
-    public function __construct(PendingRequest $http)
+    use CreatesRecords, DeletesRecords, ManagesAttachments, UpdatesRecords, UpsertsRecords;
+
+    public function __construct(Client $client)
     {
-        parent::__construct($http, '/tasks');
+        parent::__construct($client, '/tasks');
     }
 
     /**
-     * Filter tasks by period.
+     * Filtra pelo período agendado, com os dois dias incluídos.
      */
-    public function period(string $startDate, string $endDate): static
+    public function period(DateTimeInterface|string $startDate, DateTimeInterface|string $endDate): static
     {
-        // Adiciona 'T00:00:00' se não tiver hora
-        if (! str_contains($startDate, 'T')) {
-            $startDate .= 'T00:00:00';
-        }
-        if (! str_contains($endDate, 'T')) {
-            $endDate .= 'T23:59:59';
-        }
-
-        $this->filters['startDate'] = $startDate;
-        $this->filters['endDate'] = $endDate;
-
-        return $this;
+        return $this
+            ->where('startDate', $this->dateTime($startDate))
+            ->where('endDate', $this->dateTime($endDate, '23:59:59'));
     }
 
     /**
-     * Filter tasks by user ID.
+     * Filtra pelas alteradas a partir da data. Serve de cursor em sincronização incremental.
      */
-    public function userId(int $userId): static
+    public function dateLastUpdate(DateTimeInterface|string $date): static
     {
-        $this->filters['userId'] = $userId;
-
-        return $this;
+        return $this->where('dateLastUpdate', $this->dateTime($date));
     }
 
     /**
-     * Filter tasks by customer ID.
-     */
-    public function customerId(int $customerId): static
-    {
-        $this->filters['customerId'] = $customerId;
-
-        return $this;
-    }
-
-    /**
-     * Filter tasks by status.
-     */
-    public function status(string $status): static
-    {
-        $this->filters['status'] = $status;
-
-        return $this;
-    }
-
-    /**
-     * Filter tasks by team ID.
-     */
-    public function teamId(int $teamId): static
-    {
-        $this->filters['teamId'] = $teamId;
-
-        return $this;
-    }
-
-    /**
-     * Filter only scheduled tasks.
-     */
-    public function scheduled(): static
-    {
-        $this->filters['status'] = 'scheduled';
-
-        return $this;
-    }
-
-    /**
-     * Filter only completed tasks.
-     */
-    public function completed(): static
-    {
-        $this->filters['status'] = 'completed';
-
-        return $this;
-    }
-
-    /**
-     * Filter tasks by type ID.
-     */
-    public function type(int $taskTypeId): static
-    {
-        $this->filters['type'] = $taskTypeId;
-
-        return $this;
-    }
-
-    /**
-     * Filter tasks by comma-separated list of task type IDs.
-     */
-    public function typeList(string $csv): static
-    {
-        $this->filters['typeList'] = $csv;
-
-        return $this;
-    }
-
-    /**
-     * Filter tasks updated since the given date (incremental sync cursor).
-     *
-     * Maps to Auvo's `paramFilter.dateLastUpdate`.
-     */
-    public function dateLastUpdate(string $date): static
-    {
-        if (! str_contains($date, 'T')) {
-            $date .= 'T00:00:00';
-        }
-
-        $this->filters['dateLastUpdate'] = $date;
-
-        return $this;
-    }
-
-    /**
-     * Filter by a single Auvo task identifier.
-     *
-     * Maps to Auvo's `paramFilter.taskID`.
+     * Filtra por uma única tarefa.
      */
     public function taskId(int $taskId): static
     {
-        $this->filters['taskID'] = $taskId;
-
-        return $this;
+        return $this->where('taskID', $taskId);
     }
 
     /**
-     * Fetch the complete detail for one task.
-     *
-     * @return array<string, mixed>
+     * Filtra pelo ID externo. A API responde HTTP 400 quando ele não existe.
      */
-    public function detail(int $taskId): array
+    public function externalId(string $externalId): static
     {
-        $response = $this->find($taskId)->get();
-
-        if (is_array($response)) {
-            return $response;
-        }
-
-        return $response->entityList()->first() ?? [];
+        return $this->where('externalId', $externalId);
     }
 
     /**
-     * Target the `GetDeletedTasks` endpoint for soft-delete reconciliation.
-     *
-     * Mutates the query endpoint to `/tasks/GetDeletedTasks`; further filters
-     * (period, typeList, etc.) continue to apply.
+     * Filtra pelo colaborador responsável.
+     */
+    public function userId(int $userId): static
+    {
+        return $this->where('idUserTo', $userId);
+    }
+
+    /**
+     * Filtra pela equipe.
+     */
+    public function teamId(int $teamId): static
+    {
+        return $this->where('teamId', $teamId);
+    }
+
+    /**
+     * Filtra pelo cliente.
+     */
+    public function customerId(int $customerId): static
+    {
+        return $this->where('customerId', $customerId);
+    }
+
+    /**
+     * Filtra pelo grupo de clientes.
+     */
+    public function customerGroupId(int $customerGroupId): static
+    {
+        return $this->where('customerGroupId', $customerGroupId);
+    }
+
+    /**
+     * Filtra pelo tipo de tarefa.
+     */
+    public function type(int $taskTypeId): static
+    {
+        return $this->where('type', $taskTypeId);
+    }
+
+    /**
+     * Filtra por vários tipos de tarefa, separados por vírgula.
+     */
+    public function typeList(string $csv): static
+    {
+        return $this->where('typeList', $csv);
+    }
+
+    /**
+     * Filtra pela situação.
+     */
+    public function status(TaskStatusFilter|int $status): static
+    {
+        return $this->where('status', $status instanceof TaskStatusFilter ? $status->value : $status);
+    }
+
+    /**
+     * Filtra as tarefas ainda não finalizadas.
+     */
+    public function scheduled(): static
+    {
+        return $this->status(TaskStatusFilter::NotFinished);
+    }
+
+    /**
+     * Filtra as tarefas finalizadas, de forma automática ou manual.
+     */
+    public function completed(): static
+    {
+        return $this->status(TaskStatusFilter::Finished);
+    }
+
+    /**
+     * Filtra pela prioridade.
+     */
+    public function priority(TaskPriority|int $priority): static
+    {
+        return $this->where('priority', $priority instanceof TaskPriority ? $priority->value : $priority);
+    }
+
+    /**
+     * Filtra pelo texto da orientação.
+     */
+    public function orientation(string $orientation): static
+    {
+        return $this->where('orientation', $orientation);
+    }
+
+    /**
+     * Filtra pelos questionários respondidos.
+     */
+    public function questionnaireIds(int ...$ids): static
+    {
+        return $this->where('questionnairesId', implode(',', $ids));
+    }
+
+    /**
+     * Inclui o CPF ou CNPJ do cliente na resposta.
+     */
+    public function withCustomerDocument(): static
+    {
+        return $this->where('showCustomerDocument', true);
+    }
+
+    /**
+     * Limita os campos da resposta, separados por vírgula. Deixa a leitura bem mais leve.
+     */
+    public function selectFields(string $fields): static
+    {
+        return $this->param('selectfields', $fields);
+    }
+
+    /**
+     * Consulta as tarefas excluídas, com os mesmos filtros da listagem.
      */
     public function deleted(): static
     {
@@ -170,32 +185,109 @@ class TaskQuery extends QueryBuilder
     }
 
     /**
-     * Set the page number for pagination.
+     * Busca o detalhe completo de uma tarefa.
+     *
+     * @return array<array-key, mixed>
+     *
+     * @throws AuvoException
      */
-    public function page(int $page): static
+    public function detail(int $taskId): array
     {
-        $this->param('page', $page);
+        $response = (clone $this)->find($taskId)->get();
 
-        return $this;
+        return $response instanceof AuvoResponse ? ($response->entityList()->first() ?? []) : $response;
     }
 
     /**
-     * Set the number of records per page.
+     * Inclui ou altera produtos da tarefa selecionada por `find()`.
+     *
+     * @param  list<array<string, mixed>>  $products
+     * @return array<array-key, mixed>
+     *
+     * @throws AuvoException
      */
-    public function pageSize(int $size): static
+    public function setProducts(array $products): array
     {
-        $this->param('pageSize', $size);
-
-        return $this;
+        return $this->client->send('PUT', $this->resourceUri('/products'), ['taskProducts' => $products]);
     }
 
     /**
-     * Set the fields to be returned in the response.
+     * Remove produtos da tarefa.
+     *
+     * @param  list<string>  $productIds
+     * @return array<array-key, mixed>
+     *
+     * @throws AuvoException
      */
-    public function selectFields(string $fields): static
+    public function removeProducts(array $productIds): array
     {
-        $this->param('selectfields', $fields);
+        return $this->client->send('DELETE', $this->resourceUri('/products'), $productIds);
+    }
 
-        return $this;
+    /**
+     * Inclui ou altera serviços da tarefa selecionada por `find()`.
+     *
+     * @param  list<array<string, mixed>>  $services
+     * @return array<array-key, mixed>
+     *
+     * @throws AuvoException
+     */
+    public function setServices(array $services): array
+    {
+        return $this->client->send('PUT', $this->resourceUri('/services'), ['taskServices' => $services]);
+    }
+
+    /**
+     * Remove serviços da tarefa.
+     *
+     * @param  list<string>  $serviceIds
+     * @return array<array-key, mixed>
+     *
+     * @throws AuvoException
+     */
+    public function removeServices(array $serviceIds): array
+    {
+        return $this->client->send('DELETE', $this->resourceUri('/services'), $serviceIds);
+    }
+
+    /**
+     * Inclui ou altera custos adicionais da tarefa selecionada por `find()`.
+     *
+     * @param  list<array<string, mixed>>  $costs
+     * @return array<array-key, mixed>
+     *
+     * @throws AuvoException
+     */
+    public function setAdditionalCosts(array $costs): array
+    {
+        return $this->client->send('PUT', $this->resourceUri('/additional-costs'), ['taskAdditionalCosts' => $costs]);
+    }
+
+    /**
+     * Remove custos adicionais da tarefa.
+     *
+     * @param  list<string>  $costIds
+     * @return array<array-key, mixed>
+     *
+     * @throws AuvoException
+     */
+    public function removeAdditionalCosts(array $costIds): array
+    {
+        return $this->client->send('DELETE', $this->resourceUri('/additional-costs'), $costIds);
+    }
+
+    /**
+     * Envia respostas de questionário, de 1 a 100 por requisição.
+     *
+     * A API responde 202: o lote foi aceito, mas ainda não gravado. Confirme lendo a tarefa depois.
+     *
+     * @param  list<array{itemId: string, checklistId: int, questionId: int, answer: string, equipmentId?: int|null}>  $answers
+     * @return array<array-key, mixed>
+     *
+     * @throws AuvoException
+     */
+    public function answerQuestionnaire(array $answers): array
+    {
+        return $this->client->send('PUT', $this->resourceUri('/questionnaire-response'), ['answers' => $answers]);
     }
 }

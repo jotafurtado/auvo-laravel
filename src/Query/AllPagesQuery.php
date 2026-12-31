@@ -2,115 +2,190 @@
 
 namespace Jcf\Auvo\Query;
 
+use Generator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\LazyCollection;
 use Jcf\Auvo\Exceptions\AuvoException;
 use Jcf\Auvo\Http\AuvoResponse;
+use Jcf\Auvo\Http\Client;
 
+/**
+ * Percorre todas as páginas de uma consulta.
+ *
+ * Quando a API informa o total, as páginas são buscadas em paralelo, em blocos,
+ * e entregues na ordem. Sem o total, a leitura segue página a página.
+ */
 class AllPagesQuery
 {
     protected const PAGE_SIZE = 100;
 
     public function __construct(
         protected QueryBuilder $queryBuilder,
+        protected Client $client,
     ) {}
 
     /**
-     * Itera página a página, invocando o callback com as entidades de cada página.
+     * Itera página a página, em ordem. Devolver `false` interrompe a leitura.
      *
-     * @param  callable(Collection, int): void  $callback
+     * @param  callable(Collection<int, array<string, mixed>>, int): mixed  $callback
      * @return int Total de entidades processadas
      *
      * @throws AuvoException
      */
     public function eachPage(callable $callback): int
     {
-        $totalProcessed = 0;
-        $page = 1;
+        $total = 0;
 
-        while (true) {
-            $pageResult = $this->fetchPage($page);
+        foreach ($this->pages() as $page => $response) {
+            $entities = $response->entityList();
+            $total += $entities->count();
 
-            if ($pageResult === null) {
+            if ($callback($entities, $page) === false) {
                 break;
             }
-
-            ['entities' => $entities, 'response' => $response] = $pageResult;
-
-            $callback($entities, $page);
-            $totalProcessed += $entities->count();
-
-            if (! $this->shouldFetchNextPage($response, $entities->count())) {
-                break;
-            }
-
-            $page++;
         }
 
-        return $totalProcessed;
+        return $total;
     }
 
     /**
-     * Busca todas as páginas automaticamente e retorna uma Collection única.
+     * Busca todas as páginas e devolve uma Collection única.
      *
-     * @return Collection Todos os resultados combinados
+     * @return Collection<int, array<string, mixed>>
      *
      * @throws AuvoException
      */
     public function get(): Collection
     {
-        $allResults = collect();
+        $entities = [];
 
-        $this->eachPage(function (Collection $entities) use (&$allResults): void {
-            $allResults = $allResults->merge($entities);
-        });
+        foreach ($this->pages() as $response) {
+            foreach ($response->toArray() as $entity) {
+                $entities[] = $entity;
+            }
+        }
 
-        return $allResults;
+        return new Collection($entities);
     }
 
     /**
-     * @return array{entities: Collection, response: AuvoResponse}|null
-     */
-    private function fetchPage(int $page): ?array
-    {
-        $queryBuilder = clone $this->queryBuilder;
-
-        $response = $queryBuilder->page($page)->pageSize(self::PAGE_SIZE)->get();
-
-        if (! $response instanceof AuvoResponse) {
-            return null;
-        }
-
-        $entities = $response->entityList();
-
-        if ($entities->isEmpty()) {
-            return null;
-        }
-
-        return ['entities' => $entities, 'response' => $response];
-    }
-
-    /**
-     * Determina se deve buscar a próxima página.
+     * Percorre todos os registros buscando as páginas sob demanda.
      *
-     * Alguns endpoints da Auvo (ex.: /tasktypes) retornam totalItems=0 mesmo
-     * com resultados paginados; nesses casos, continua enquanto a página atual
-     * estiver cheia ou houver link HATEOAS nextPage.
+     * @return LazyCollection<int, array<string, mixed>>
      */
-    protected function shouldFetchNextPage(AuvoResponse $response, int $entityCount): bool
+    public function lazy(): LazyCollection
     {
-        if ($response->hasMorePages()) {
-            return true;
+        return new LazyCollection(function (): Generator {
+            foreach ($this->pages() as $response) {
+                foreach ($response->toArray() as $entity) {
+                    yield $entity;
+                }
+            }
+        });
+    }
+
+    /**
+     * @return Generator<int, AuvoResponse>
+     *
+     * @throws AuvoException
+     */
+    protected function pages(): Generator
+    {
+        $pages = [1];
+        $previous = null;
+        $delivered = 0;
+
+        while ($pages !== []) {
+            foreach ($this->fetch($pages) as $page => $response) {
+                if ($response === null || $response->count() === 0) {
+                    $this->ensureNothingIsMissing($page, $previous);
+
+                    return;
+                }
+
+                if ($previous !== null && $this->isRepeated($previous, $response)) {
+                    return;
+                }
+
+                yield $page => $response;
+
+                $previous = $response;
+                $delivered += $response->count();
+
+                if ($response->totalItems() > 0 && $delivered >= $response->totalItems()) {
+                    return;
+                }
+
+                $pages = $this->pagesAfter($page, $response);
+            }
+        }
+    }
+
+    /**
+     * Páginas do próximo bloco.
+     *
+     * @return list<int>
+     */
+    protected function pagesAfter(int $page, AuvoResponse $response): array
+    {
+        if (! $response->isPaginated()) {
+            return [];
         }
 
-        if ($response->hasNextPageLink()) {
-            return true;
+        if ($page < $response->lastPage()) {
+            return range($page + 1, min($response->lastPage(), $page + $this->client->concurrency()));
         }
 
-        // Fallback: alguns endpoints (ex.: /tasktypes) retornam totalItems=0.
-        if ($response->totalItems() === 0 && $entityCount >= self::PAGE_SIZE) {
-            return true;
+        // Rotas como /tasktypes informam totalItems zero: segue enquanto a página vier cheia.
+        $mayHaveMore = $response->hasNextPageLink()
+            || ($response->totalItems() === 0 && $response->count() >= self::PAGE_SIZE);
+
+        return $mayHaveMore ? [$page + 1] : [];
+    }
+
+    /**
+     * Sem o total, uma rota que ignora a paginação devolveria a mesma lista para sempre.
+     */
+    protected function isRepeated(AuvoResponse $previous, AuvoResponse $response): bool
+    {
+        return $response->totalItems() === 0 && $response->toArray() === $previous->toArray();
+    }
+
+    /**
+     * Uma página vazia antes do fim anunciado só é normal se registros foram
+     * excluídos durante a leitura. Nos demais casos, avisa em vez de truncar.
+     *
+     * @throws AuvoException
+     */
+    protected function ensureNothingIsMissing(int $page, ?AuvoResponse $previous): void
+    {
+        if ($previous === null || $page > $previous->lastPage()) {
+            return;
         }
 
-        return false;
+        $lastPage = $this->fetch([1])[1]?->lastPage() ?? 0;
+
+        if ($page <= $lastPage) {
+            throw new AuvoException("Leitura incompleta: a API Auvo não devolveu a página {$page} de {$lastPage}.");
+        }
+    }
+
+    /**
+     * @param  non-empty-list<int>  $pages
+     * @return array<int, AuvoResponse|null>
+     *
+     * @throws AuvoException
+     */
+    protected function fetch(array $pages): array
+    {
+        $results = $this->client->getMany(array_map(
+            fn (int $page): array => (clone $this->queryBuilder)->page($page)->pageSize(self::PAGE_SIZE)->toRequest(),
+            $pages,
+        ));
+
+        return array_combine($pages, array_map(
+            fn (?array $data): ?AuvoResponse => $data === null ? null : new AuvoResponse($this->queryBuilder->normalize($data)),
+            $results,
+        ));
     }
 }

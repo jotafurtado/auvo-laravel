@@ -1,0 +1,767 @@
+{
+    "source": "https://developer.auvo.com.br/_spec/openapi/api-reference.json",
+    "retrievedAt": "2026-12-31",
+    "paths": {
+        "/login": {
+            "methods": [
+                "POST"
+            ],
+            "filters": []
+        },
+        "/users/{id}": {
+            "methods": [
+                "DELETE",
+                "GET",
+                "PATCH"
+            ],
+            "filters": []
+        },
+        "/users": {
+            "methods": [
+                "GET",
+                "POST",
+                "PUT"
+            ],
+            "filters": [
+                "userId",
+                "name",
+                "smartPhoneNumber",
+                "userType",
+                "externalId"
+            ]
+        },
+        "/tasks/{id}": {
+            "methods": [
+                "DELETE",
+                "GET",
+                "PATCH"
+            ],
+            "filters": []
+        },
+        "/tasks": {
+            "methods": [
+                "GET",
+                "POST",
+                "PUT"
+            ],
+            "filters": [
+                "taskID",
+                "externalId",
+                "idUserTo",
+                "startDate",
+                "endDate",
+                "type",
+                "typeList",
+                "customerId",
+                "customerGroupId",
+                "teamId",
+                "status",
+                "orientation",
+                "tags",
+                "priority",
+                "dateLastUpdate",
+                "showCustomerDocument",
+                "questionnairesId"
+            ]
+        },
+        "/tasks/{id}/attachments": {
+            "methods": [
+                "PUT"
+            ],
+            "filters": []
+        },
+        "/tasks/{id}/products": {
+            "methods": [
+                "DELETE",
+                "PUT"
+            ],
+            "filters": []
+        },
+        "/tasks/{id}/services": {
+            "methods": [
+                "DELETE",
+                "PUT"
+            ],
+            "filters": []
+        },
+        "/tasks/{id}/additional-costs": {
+            "methods": [
+                "DELETE",
+                "PUT"
+            ],
+            "filters": []
+        },
+        "/tasks/{id}/questionnaire-response": {
+            "methods": [
+                "PUT"
+            ],
+            "filters": []
+        },
+        "/tasks/GetDeletedTasks": {
+            "methods": [
+                "GET"
+            ],
+            "filters": []
+        },
+        "/customers/{id}": {
+            "methods": [
+                "DELETE",
+                "GET",
+                "PATCH"
+            ],
+            "filters": []
+        },
+        "/customers": {
+            "methods": [
+                "GET",
+                "POST",
+                "PUT"
+            ],
+            "filters": [
+                "id",
+                "description",
+                "externalId",
+                "segmentId",
+                "groupId",
+                "active",
+                "dateLastUpdate",
+                "creationDate",
+                "legalName",
+                "cpfCnpj"
+            ]
+        },
+        "/customers/complete": {
+            "methods": [
+                "POST",
+                "PUT"
+            ],
+            "filters": []
+        },
+        "/customers/{id}/attachments": {
+            "methods": [
+                "PUT"
+            ],
+            "filters": []
+        },
+        "/customergroups": {
+            "methods": [
+                "GET",
+                "POST"
+            ],
+            "filters": [
+                "id",
+                "description"
+            ]
+        },
+        "/customergroups/{clientGroupId}/clients": {
+            "methods": [
+                "GET"
+            ],
+            "filters": []
+        },
+        "/customergroups/{id}": {
+            "methods": [
+                "DELETE"
+            ],
+            "filters": []
+        },
+        "/products/{id}": {
+            "methods": [
+                "DELETE",
+                "GET",
+                "PATCH"
+            ],
+            "filters": []
+        },
+        "/products": {
+            "methods": [
+                "GET",
+                "POST",
+                "PUT"
+            ],
+            "filters": [
+                "id",
+                "externalId",
+                "name",
+                "description",
+                "categoryId",
+                "associatedEquipmentId",
+                "active",
+                "lowerThanMinimumStock"
+            ]
+        },
+        "/products/{id}/attachments": {
+            "methods": [
+                "PUT"
+            ],
+            "filters": []
+        },
+        "/products/employee-product-stock": {
+            "methods": [
+                "PUT"
+            ],
+            "filters": []
+        },
+        "/productcategories/{id}": {
+            "methods": [
+                "DELETE",
+                "GET",
+                "PATCH"
+            ],
+            "filters": []
+        },
+        "/productcategories": {
+            "methods": [
+                "GET",
+                "POST",
+                "PUT"
+            ],
+            "filters": [
+                "id",
+                "description",
+                "externalId"
+            ]
+        },
+        "/services/{id}": {
+            "methods": [
+                "DELETE",
+                "GET",
+                "PATCH"
+            ],
+            "filters": []
+        },
+        "/services": {
+            "methods": [
+                "GET",
+                "POST",
+                "PUT"
+            ],
+            "filters": [
+                "id",
+                "title",
+                "description",
+                "externalCode",
+                "price",
+                "active",
+                "fiscalServiceId"
+            ]
+        },
+        "/services/obterListaServicos": {
+            "methods": [
+                "GET"
+            ],
+            "filters": []
+        },
+        "/additionalcosts": {
+            "methods": [
+                "GET",
+                "POST"
+            ],
+            "filters": []
+        },
+        "/additionalcosts/{id}": {
+            "methods": [
+                "PUT"
+            ],
+            "filters": []
+        },
+        "/equipments/qrcode": {
+            "methods": [
+                "GET"
+            ],
+            "filters": []
+        },
+        "/equipments/{id}": {
+            "methods": [
+                "DELETE",
+                "GET",
+                "PATCH"
+            ],
+            "filters": []
+        },
+        "/equipments": {
+            "methods": [
+                "GET",
+                "POST",
+                "PUT"
+            ],
+            "filters": [
+                "externalId",
+                "name",
+                "identifier",
+                "associatedUserId",
+                "associatedCustomerId",
+                "parentEquipmentId",
+                "categoryId",
+                "active",
+                "warrantyStartDate",
+                "warrantyEndDate"
+            ]
+        },
+        "/equipments/{id}/attachments": {
+            "methods": [
+                "PUT"
+            ],
+            "filters": []
+        },
+        "/equipmentcategories/{id}": {
+            "methods": [
+                "DELETE",
+                "GET",
+                "PATCH"
+            ],
+            "filters": []
+        },
+        "/equipmentcategories": {
+            "methods": [
+                "GET",
+                "POST"
+            ],
+            "filters": [
+                "id",
+                "description",
+                "externalId"
+            ]
+        },
+        "/keywords/{id}": {
+            "methods": [
+                "DELETE",
+                "GET",
+                "PATCH"
+            ],
+            "filters": []
+        },
+        "/keywords": {
+            "methods": [
+                "GET",
+                "POST"
+            ],
+            "filters": [
+                "id",
+                "description"
+            ]
+        },
+        "/tasktypes/{id}": {
+            "methods": [
+                "DELETE",
+                "GET",
+                "PATCH"
+            ],
+            "filters": []
+        },
+        "/tasktypes": {
+            "methods": [
+                "GET",
+                "POST"
+            ],
+            "filters": [
+                "id",
+                "description"
+            ]
+        },
+        "/teams/{id}": {
+            "methods": [
+                "GET"
+            ],
+            "filters": []
+        },
+        "/teams": {
+            "methods": [
+                "GET",
+                "POST"
+            ],
+            "filters": [
+                "id",
+                "description"
+            ]
+        },
+        "/teams/{teamId}/users": {
+            "methods": [
+                "GET"
+            ],
+            "filters": []
+        },
+        "/tickets/{id}": {
+            "methods": [
+                "GET",
+                "PATCH"
+            ],
+            "filters": []
+        },
+        "/tickets": {
+            "methods": [
+                "GET",
+                "POST"
+            ],
+            "filters": [
+                "ids",
+                "status",
+                "responsableUsersIds",
+                "teamIds",
+                "customerGroupId",
+                "customerId",
+                "priorities",
+                "openingResponsableUsersId",
+                "externalId",
+                "statusIds",
+                "startDate",
+                "endDate",
+                "startDateLastUpdate",
+                "endDateLastUpdate",
+                "searchTasks",
+                "searchInteractions",
+                "searchModifications",
+                "searchCustomFields",
+                "searchStatusChanges"
+            ]
+        },
+        "/tickets/request-type": {
+            "methods": [
+                "GET"
+            ],
+            "filters": []
+        },
+        "/tickets/status": {
+            "methods": [
+                "GET"
+            ],
+            "filters": []
+        },
+        "/questionnaires/{id}": {
+            "methods": [
+                "GET"
+            ],
+            "filters": []
+        },
+        "/questionnaires": {
+            "methods": [
+                "GET"
+            ],
+            "filters": [
+                "id",
+                "taskIds"
+            ]
+        },
+        "/segments/{id}": {
+            "methods": [
+                "DELETE",
+                "GET",
+                "PATCH"
+            ],
+            "filters": []
+        },
+        "/segments": {
+            "methods": [
+                "GET",
+                "POST"
+            ],
+            "filters": [
+                "id",
+                "description"
+            ]
+        },
+        "/gps": {
+            "methods": [
+                "GET"
+            ],
+            "filters": [
+                "userId",
+                "getLastKnowPosition",
+                "date"
+            ]
+        },
+        "/expenses/{id}": {
+            "methods": [
+                "DELETE",
+                "GET",
+                "PATCH"
+            ],
+            "filters": []
+        },
+        "/expenses": {
+            "methods": [
+                "GET",
+                "POST"
+            ],
+            "filters": [
+                "startDate",
+                "endDate",
+                "userToId",
+                "type",
+                "id",
+                "description"
+            ]
+        },
+        "/expenses/{id}/attachments": {
+            "methods": [
+                "PUT"
+            ],
+            "filters": []
+        },
+        "/expensetypes/{id}": {
+            "methods": [
+                "DELETE",
+                "GET",
+                "PATCH"
+            ],
+            "filters": []
+        },
+        "/expensetypes": {
+            "methods": [
+                "GET",
+                "POST"
+            ],
+            "filters": [
+                "id",
+                "description"
+            ]
+        },
+        "/satisfactionsurveys": {
+            "methods": [
+                "GET"
+            ],
+            "filters": [
+                "taskId",
+                "email"
+            ]
+        },
+        "/invoices/{id}": {
+            "methods": [
+                "DELETE",
+                "GET",
+                "PUT"
+            ],
+            "filters": []
+        },
+        "/invoices": {
+            "methods": [
+                "GET",
+                "POST"
+            ],
+            "filters": [
+                "customerId",
+                "status",
+                "startDate",
+                "endDate"
+            ]
+        },
+        "/quotations/{id}": {
+            "methods": [
+                "GET",
+                "PATCH"
+            ],
+            "filters": []
+        },
+        "/quotations": {
+            "methods": [
+                "GET",
+                "POST"
+            ],
+            "filters": [
+                "publicId",
+                "usersId",
+                "customersId",
+                "productsId",
+                "requestStartDate",
+                "requestEndDate",
+                "lastUpdateStartDate",
+                "lastUpdateEndDate",
+                "currentStage"
+            ]
+        },
+        "/quotations/{id}/services/{idService}": {
+            "methods": [
+                "DELETE",
+                "POST",
+                "PUT"
+            ],
+            "filters": []
+        },
+        "/quotations/{id}/products": {
+            "methods": [
+                "POST"
+            ],
+            "filters": []
+        },
+        "/quotations/{id}/products/{idProduct}": {
+            "methods": [
+                "DELETE",
+                "PUT"
+            ],
+            "filters": []
+        },
+        "/quotations/{id}/adicost": {
+            "methods": [
+                "DELETE",
+                "PUT"
+            ],
+            "filters": []
+        },
+        "/receivables/{id}": {
+            "methods": [
+                "GET",
+                "PUT"
+            ],
+            "filters": []
+        },
+        "/receivables": {
+            "methods": [
+                "GET",
+                "POST"
+            ],
+            "filters": [
+                "customerId",
+                "bankAccountId",
+                "status",
+                "isRecurrent",
+                "dueDateFrom",
+                "dueDateTo",
+                "competencyDateFrom",
+                "competencyDateTo",
+                "paidDateFrom",
+                "paidDateTo",
+                "financialCategoryId",
+                "paymentMethodId",
+                "costCenterId",
+                "origin",
+                "withoutCategory",
+                "withoutCostCenter"
+            ]
+        },
+        "/payables/{id}": {
+            "methods": [
+                "GET",
+                "PUT"
+            ],
+            "filters": []
+        },
+        "/payables": {
+            "methods": [
+                "GET",
+                "POST"
+            ],
+            "filters": [
+                "supplierId",
+                "userId",
+                "customerId",
+                "bankAccountId",
+                "status",
+                "isRecurrent",
+                "dueDateFrom",
+                "dueDateTo",
+                "competencyDateFrom",
+                "competencyDateTo",
+                "financialCategoryId",
+                "costCenterId"
+            ]
+        },
+        "/financialcategories": {
+            "methods": [
+                "GET"
+            ],
+            "filters": [
+                "categoryType",
+                "description"
+            ]
+        },
+        "/paymentmethods": {
+            "methods": [
+                "GET"
+            ],
+            "filters": [
+                "id",
+                "description",
+                "active"
+            ]
+        },
+        "/costcenters": {
+            "methods": [
+                "GET"
+            ],
+            "filters": [
+                "description",
+                "code",
+                "active"
+            ]
+        },
+        "/suppliers/{id}": {
+            "methods": [
+                "GET"
+            ],
+            "filters": []
+        },
+        "/suppliers": {
+            "methods": [
+                "GET"
+            ],
+            "filters": [
+                "name",
+                "cpfCnpj",
+                "externalId",
+                "active"
+            ]
+        },
+        "/bankaccounts/{id}": {
+            "methods": [
+                "GET"
+            ],
+            "filters": []
+        },
+        "/bankaccounts": {
+            "methods": [
+                "GET"
+            ],
+            "filters": [
+                "name",
+                "active"
+            ]
+        },
+        "/serviceorders/{code}": {
+            "methods": [
+                "GET",
+                "PATCH"
+            ],
+            "filters": []
+        },
+        "/serviceorders": {
+            "methods": [
+                "GET",
+                "POST"
+            ],
+            "filters": [
+                "projectCodes",
+                "externalCodes",
+                "description",
+                "startDateDuration",
+                "endDateDuration",
+                "startDateLastUpdate",
+                "endDateLastUpdate",
+                "keywordCode",
+                "clientCode",
+                "cpfCnpj",
+                "clientGroupCode",
+                "statusId",
+                "equipmentCode"
+            ]
+        },
+        "/webhooks/{id}": {
+            "methods": [
+                "DELETE",
+                "GET"
+            ],
+            "filters": []
+        },
+        "/webhooks": {
+            "methods": [
+                "GET",
+                "POST"
+            ],
+            "filters": [
+                "id",
+                "entity",
+                "action",
+                "active"
+            ]
+        }
+    }
+}

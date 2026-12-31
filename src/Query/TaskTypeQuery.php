@@ -2,40 +2,21 @@
 
 namespace Jcf\Auvo\Query;
 
-use Illuminate\Http\Client\PendingRequest;
+use Jcf\Auvo\Http\Client;
+use Jcf\Auvo\Query\Concerns\CreatesRecords;
+use Jcf\Auvo\Query\Concerns\DeletesRecords;
+use Jcf\Auvo\Query\Concerns\FiltersByDescription;
+use Jcf\Auvo\Query\Concerns\UpdatesRecords;
 
+/**
+ * Tipos de tarefa.
+ */
 class TaskTypeQuery extends QueryBuilder
 {
-    public function __construct(PendingRequest $http)
+    use CreatesRecords, DeletesRecords, FiltersByDescription, UpdatesRecords;
+
+    public function __construct(Client $client)
     {
-        parent::__construct($http, '/tasktypes');
-    }
-
-    public function page(int $page): static
-    {
-        $this->param('page', $page);
-
-        return $this;
-    }
-
-    public function pageSize(int $size): static
-    {
-        $this->param('pageSize', $size);
-
-        return $this;
-    }
-
-    public function id(int $id): static
-    {
-        $this->filters['id'] = $id;
-
-        return $this;
-    }
-
-    public function description(string $description): static
-    {
-        $this->filters['description'] = $description;
-
-        return $this;
+        parent::__construct($client, '/tasktypes');
     }
 }

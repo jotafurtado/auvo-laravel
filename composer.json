@@ -1,6 +1,6 @@
 {
     "name": "jcf/auvo",
-    "description": "Pacote Laravel para integração com a API do Auvo - Sistema de gestão de serviços de campo (field service management)",
+    "description": "Cliente Laravel para a API v2 da Auvo, plataforma de gestão de equipes externas (field service management)",
     "keywords": [
         "laravel",
         "auvo",
@@ -9,27 +9,33 @@
         "api",
         "integração"
     ],
-    "homepage": "https://github.com/jotacfurtado/auvo-laravel",
+    "homepage": "https://github.com/jotafurtado/auvo-laravel",
     "type": "library",
     "license": "MIT",
     "authors": [
         {
-            "name": "João C. Furtado",
+            "name": "Jota Furtado",
             "email": "jotacfurtado@gmail.com"
         }
     ],
     "support": {
-        "issues": "https://github.com/jotacfurtado/auvo-laravel/issues",
-        "source": "https://github.com/jotacfurtado/auvo-laravel"
+        "issues": "https://github.com/jotafurtado/auvo-laravel/issues",
+        "source": "https://github.com/jotafurtado/auvo-laravel"
     },
     "require": {
         "php": "^8.2",
-        "guzzlehttp/guzzle": "^7.5",
-        "illuminate/support": "^11.0|^12.0|^13.0",
-        "illuminate/http": "^11.0|^12.0|^13.0"
+        "guzzlehttp/guzzle": "^7.8.2",
+        "guzzlehttp/promises": "^2.0.3",
+        "illuminate/cache": "^11.16|^12.0|^13.0",
+        "illuminate/http": "^11.16|^12.0|^13.0",
+        "illuminate/pagination": "^11.16|^12.0|^13.0",
+        "illuminate/support": "^11.16|^12.0|^13.0",
+        "psr/http-message": "^1.1|^2.0"
     },
     "require-dev": {
-        "orchestra/testbench": "^9.5|^10.0",
+        "larastan/larastan": "^3.0",
+        "laravel/pint": "^1.18",
+        "orchestra/testbench": "^9.5|^10.0|^11.0",
         "phpunit/phpunit": "^10.5.10|^11.0|^12.0"
     },
     "autoload": {
@@ -41,6 +47,11 @@
         "psr-4": {
             "Jcf\\Auvo\\Tests\\": "tests/"
         }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "analyse": "phpstan analyse --memory-limit=1G",
+        "format": "pint"
     },
     "extra": {
         "laravel": {
@@ -63,4 +74,3 @@
     "minimum-stability": "stable",
     "prefer-stable": true
 }
-

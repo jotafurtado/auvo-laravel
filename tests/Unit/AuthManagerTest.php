@@ -128,8 +128,8 @@ class AuthManagerTest extends TestCase
                     'result' => [
                         'authenticated' => true,
                         'accessToken' => 'first-token',
-                        'created' => Carbon::now()->subMinutes(35)->format('Y-m-d H:i:s'),
-                        'expiration' => Carbon::now()->subMinutes(5)->format('Y-m-d H:i:s'),
+                        'created' => Carbon::now()->format('Y-m-d H:i:s'),
+                        'expiration' => Carbon::now()->addMinutes(30)->format('Y-m-d H:i:s'),
                         'message' => 'OK',
                     ],
                 ], 200)
@@ -153,7 +153,12 @@ class AuthManagerTest extends TestCase
         // Primeiro login
         $auth->signIn();
 
-        // Pega o token válido (deve fazer novo login pois o anterior está expirado)
+        $this->assertEquals('first-token', $auth->getValidToken()->accessToken);
+
+        // Dois minutos antes do vencimento, o token é trocado
+        $this->travel(28)->minutes();
+        $this->travel(1)->seconds();
+
         $token = $auth->getValidToken();
 
         $this->assertEquals('new-token', $token->accessToken);

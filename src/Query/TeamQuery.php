@@ -2,42 +2,44 @@
 
 namespace Jcf\Auvo\Query;
 
-use Illuminate\Http\Client\PendingRequest;
+use Jcf\Auvo\Http\Client;
+use Jcf\Auvo\Query\Concerns\CreatesRecords;
 
+/**
+ * Equipes.
+ */
 class TeamQuery extends QueryBuilder
 {
-    public function __construct(PendingRequest $http)
+    use CreatesRecords;
+
+    public function __construct(Client $client)
     {
-        parent::__construct($http, '/teams');
+        parent::__construct($client, '/teams');
     }
 
     /**
-     * Filter only active teams.
+     * Filtra pelo ID.
      */
-    public function active(): static
+    public function id(int $id): static
     {
-        $this->filters['active'] = true;
-
-        return $this;
+        return $this->where('id', $id);
     }
 
     /**
-     * Filter teams by manager ID.
-     */
-    public function managerId(int $managerId): static
-    {
-        $this->filters['managerId'] = $managerId;
-
-        return $this;
-    }
-
-    /**
-     * Filter teams by name.
+     * Filtra pelo nome, que a API chama de `description`.
      */
     public function name(string $name): static
     {
-        $this->filters['name'] = $name;
+        return $this->where('description', $name);
+    }
 
-        return $this;
+    /**
+     * Consulta os participantes de uma equipe.
+     *
+     * A API responde HTTP 400 quando a equipe não tem ninguém.
+     */
+    public function members(int $teamId): ResourceQuery
+    {
+        return new ResourceQuery($this->client, "{$this->endpoint}/{$teamId}/users");
     }
 }

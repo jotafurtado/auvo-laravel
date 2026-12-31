@@ -4,108 +4,95 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Auvo API Configuration
+    | Credenciais
     |--------------------------------------------------------------------------
     |
-    | Este arquivo contém as configurações necessárias para integração com
-    | a API do Auvo. Todas as configurações podem ser definidas através
-    | de variáveis de ambiente no arquivo .env da aplicação.
-    |
-    */
-
-    /*
-    |--------------------------------------------------------------------------
-    | API Key
-    |--------------------------------------------------------------------------
-    |
-    | Chave de API do Auvo. Pode ser obtida em Menu > Integração na sua
-    | conta Auvo em https://app.auvo.com.br/integracao
+    | Chave e token da API, disponíveis em Menu > Integração na sua conta:
+    | https://app.auvo.com.br/integracao
     |
     */
 
     'api_key' => env('AUVO_API_KEY'),
 
-    /*
-    |--------------------------------------------------------------------------
-    | API Token
-    |--------------------------------------------------------------------------
-    |
-    | Token de API do Auvo. Pode ser obtido em Menu > Integração na sua
-    | conta Auvo em https://app.auvo.com.br/integracao
-    |
-    */
-
     'api_token' => env('AUVO_API_TOKEN'),
 
     /*
     |--------------------------------------------------------------------------
-    | Base URI
+    | URL Base
     |--------------------------------------------------------------------------
-    |
-    | URL base da API do Auvo. Por padrão, aponta para a URL de produção
-    | da API v2. Você pode sobrescrever através da variável de ambiente.
-    |
     */
 
     'base_uri' => env('AUVO_API_BASE_URL', 'https://api.auvo.com.br/v2'),
 
     /*
     |--------------------------------------------------------------------------
-    | Timeout
+    | Tempo Limite
     |--------------------------------------------------------------------------
     |
-    | Tempo máximo em segundos para aguardar uma resposta da API.
-    | Valor padrão: 30 segundos.
+    | Em segundos, para a resposta e para abrir a conexão. Uma página com 100
+    | tarefas completas passa de 1 MB e costuma levar cerca de 5 segundos.
     |
     */
 
-    'timeout' => env('AUVO_TIMEOUT', 20),
-
-    /*
-    |--------------------------------------------------------------------------
-    | Connect Timeout
-    |--------------------------------------------------------------------------
-    |
-    | Tempo máximo em segundos para estabelecer a conexão com a API.
-    |
-    */
+    'timeout' => env('AUVO_TIMEOUT', 30),
 
     'connect_timeout' => env('AUVO_CONNECT_TIMEOUT', 5),
 
     /*
     |--------------------------------------------------------------------------
-    | Retry
+    | Repetição
     |--------------------------------------------------------------------------
     |
-    | Número de tentativas em caso de falha na requisição.
-    | Valor padrão: 3 tentativas.
+    | Total de tentativas em falha de conexão ou erro 5xx, e espera base em
+    | milissegundos, dobrada a cada tentativa. Só vale para leitura: escrita
+    | nunca é repetida, para não duplicar tarefas.
     |
     */
 
     'retry' => env('AUVO_RETRY', 3),
 
-    /*
-    |--------------------------------------------------------------------------
-    | Retry Delay
-    |--------------------------------------------------------------------------
-    |
-    | Tempo em milissegundos entre tentativas de retry.
-    | Valor padrão: 100ms.
-    |
-    */
-
     'retry_delay' => env('AUVO_RETRY_DELAY', 250),
 
     /*
     |--------------------------------------------------------------------------
-    | Log Requests
+    | Limite de Requisições
     |--------------------------------------------------------------------------
     |
-    | Se habilitado, registra todas as requisições HTTP no log da aplicação.
-    | Útil para debug, mas pode gerar muitos logs em produção.
-    | Valor padrão: false.
+    | A Auvo aceita 400 requisições por minuto por IP. O pacote conta os envios
+    | no cache da aplicação, que deve ser compartilhado entre os workers. Acima
+    | do teto, comandos e filas esperam a próxima vaga, e requisições web
+    | recebem a RateLimitException na hora. Zero desliga o controle.
     |
-    | ATENÇÃO: A API Auvo tem limite de 400 requisições por minuto.
+    | Se outra aplicação usa o mesmo IP, reduza o valor.
+    |
+    | Se mesmo assim a API recusar por limite, comandos e filas esperam
+    | `rate_limit_wait` segundos antes de repetir a leitura.
+    |
+    */
+
+    'requests_per_minute' => env('AUVO_REQUESTS_PER_MINUTE', 380),
+
+    'rate_limit_wait' => env('AUVO_RATE_LIMIT_WAIT', 60),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Paralelismo
+    |--------------------------------------------------------------------------
+    |
+    | Quantas páginas buscar ao mesmo tempo em getAll(), lazy() e eachPage().
+    | A Auvo recomenda no máximo 4. Use 1 para ler uma página por vez.
+    |
+    */
+
+    'concurrency' => env('AUVO_CONCURRENCY', 4),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Log de Requisições
+    |--------------------------------------------------------------------------
+    |
+    | Registra método, rota, nomes dos filtros, status e duração. Token, corpo
+    | e valores de filtro ficam de fora, porque podem ter dado pessoal.
     |
     */
 

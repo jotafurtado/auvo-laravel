@@ -2,6 +2,7 @@
 
 namespace Jcf\Auvo\Exceptions;
 
-use Exception;
-
-class NotFoundException extends Exception {}
+/**
+ * Recurso inexistente ou consulta sem resultado (HTTP 404).
+ */
+class NotFoundException extends AuvoException {}

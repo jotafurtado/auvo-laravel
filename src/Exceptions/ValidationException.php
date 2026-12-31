@@ -2,6 +2,7 @@
 
 namespace Jcf\Auvo\Exceptions;
 
-use Exception;
-
-class ValidationException extends Exception {}
+/**
+ * Requisição recusada pela API (HTTP 400, 409 e 422).
+ */
+class ValidationException extends AuvoException {}

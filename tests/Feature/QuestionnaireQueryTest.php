@@ -99,7 +99,7 @@ class QuestionnaireQueryTest extends TestCase
         $filtersProperty->setAccessible(true);
         $filters = $filtersProperty->getValue($query);
 
-        $this->assertSame([39795241, 123], $filters['taskIDs']);
+        $this->assertSame([39795241, 123], $filters['taskIds']);
     }
 
     public function test_questionnaire_query_supports_page_page_size_and_order_params(): void
