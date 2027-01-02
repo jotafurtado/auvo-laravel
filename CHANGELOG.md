@@ -7,6 +7,11 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [2.0.1] - 2027-01-02
+
+### Adicionado
+- Suporte ao Guzzle 8, mantendo o Guzzle 7. O Composer escolhe a versão conforme o projeto.
+
 ## [2.0.0] - 2026-12-31
 
 Cobre todos os recursos do [OpenAPI oficial](https://developer.auvo.com.br/openapi/api-reference) da Auvo. Veja como migrar em [UPGRADE.md](UPGRADE.md).
@@ -102,6 +107,7 @@ Cobre todos os recursos do [OpenAPI oficial](https://developer.auvo.com.br/opena
 - Orchestra Testbench para testes
 - PHPUnit 10
 
-[Unreleased]: https://github.com/jotafurtado/auvo-laravel/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/jotafurtado/auvo-laravel/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/jotafurtado/auvo-laravel/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/jotafurtado/auvo-laravel/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/jotafurtado/auvo-laravel/releases/tag/v1.0.0
